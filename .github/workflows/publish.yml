@@ -6,6 +6,7 @@ on:
     paths:
       - "images/**"
       - ".github/workflows/publish.yml"
+      - ".github/workflows/ci.yml"
   schedule:
     - cron: "17 4 * * 1" # еженедельная пересборка
   workflow_dispatch:
