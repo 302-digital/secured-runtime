@@ -2,6 +2,7 @@
 #
 # secured-runtime/nginx-static: nginx для статики, без root, порт 8080.
 # Пример дочернего образа: FROM root-build, apk add, sr-harden последним шагом.
+# Образ не требует root: пишет только в /tmp (при readOnlyRootFilesystem нужен emptyDir).
 ARG ROOT_BUILD=ghcr.io/302-digital/secured-runtime/root-build:3.23
 FROM ${ROOT_BUILD}
 
