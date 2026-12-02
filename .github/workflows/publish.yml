@@ -1,0 +1,117 @@
+name: publish
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "images/**"
+      - ".github/workflows/publish.yml"
+  schedule:
+    - cron: "17 4 * * 1" # еженедельная пересборка
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NAMESPACE: ghcr.io/302-digital/secured-runtime
+  SERIES: "3.23"
+
+jobs:
+  # Публикация возможна только после lint, сборки, Trivy и smoke-тестов.
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Date stamp
+        id: stamp
+        run: echo "value=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+      - name: root-build
+        id: root_build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: images/root
+          target: build
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ env.NAMESPACE }}/root-build:${{ env.SERIES }}
+            ${{ env.NAMESPACE }}/root-build:${{ env.SERIES }}-${{ steps.stamp.outputs.value }}
+
+      - name: root
+        id: root
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: images/root
+          target: root
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ env.NAMESPACE }}/root:${{ env.SERIES }}
+            ${{ env.NAMESPACE }}/root:${{ env.SERIES }}-${{ steps.stamp.outputs.value }}
+
+      - name: nginx-static
+        id: nginx_static
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: images/nginx-static
+          build-args: |
+            ROOT_BUILD=${{ env.NAMESPACE }}/root-build@${{ steps.root_build.outputs.digest }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ env.NAMESPACE }}/nginx-static:${{ env.SERIES }}
+            ${{ env.NAMESPACE }}/nginx-static:${{ env.SERIES }}-${{ steps.stamp.outputs.value }}
+
+      # Подпись cosign (keyless, OIDC) и аттестация происхождения по digest.
+      - name: Sign images
+        env:
+          ROOT_BUILD_DIGEST: ${{ steps.root_build.outputs.digest }}
+          ROOT_DIGEST: ${{ steps.root.outputs.digest }}
+          NGINX_DIGEST: ${{ steps.nginx_static.outputs.digest }}
+        run: |
+          set -eu
+          cosign sign --yes "$NAMESPACE/root-build@$ROOT_BUILD_DIGEST"
+          cosign sign --yes "$NAMESPACE/root@$ROOT_DIGEST"
+          cosign sign --yes "$NAMESPACE/nginx-static@$NGINX_DIGEST"
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.NAMESPACE }}/root
+          subject-digest: ${{ steps.root.outputs.digest }}
+          push-to-registry: true
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.NAMESPACE }}/nginx-static
+          subject-digest: ${{ steps.nginx_static.outputs.digest }}
+          push-to-registry: true

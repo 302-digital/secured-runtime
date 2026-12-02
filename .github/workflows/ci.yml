@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [root, nginx-static]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: images/${{ matrix.image }}/Dockerfile
+
+  build-scan-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Только amd64: образы собираются локально и цепочкой, без пуша.
+      - name: Build root and root-build
+        run: |
+          docker build --target build -t sr/root-build:ci images/root
+          docker build --target root  -t sr/root:ci images/root
+
+      - name: Build nginx-static
+        run: docker build --build-arg ROOT_BUILD=sr/root-build:ci -t sr/nginx-static:ci images/nginx-static
+
+      - name: Trivy root
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: sr/root:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Trivy nginx-static
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: sr/nginx-static:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Smoke test root
+        run: |
+          set -eu
+          test "$(docker run --rm sr/root:ci id -u)" = 10001
+          if docker run --rm sr/root:ci sh -c 'command -v apk' >/dev/null 2>&1; then
+            echo "apk must not exist in root"; exit 1
+          fi
+          left="$(docker run --rm sr/root:ci sh -c 'find / -xdev -type f \( -perm -4000 -o -perm -2000 \)')"
+          test -z "$left" || { echo "setuid/setgid files left: $left"; exit 1; }
+
+      - name: Smoke test nginx-static
+        run: |
+          set -eu
+          docker run -d --name n --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges -p 8080:8080 sr/nginx-static:ci
+          for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8080/healthz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/healthz
+          curl -fsSI http://127.0.0.1:8080/ | grep -i '^x-content-type-options: nosniff'
+          docker rm -f n

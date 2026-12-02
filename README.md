@@ -1,0 +1,68 @@
+# secured-runtime
+
+Minimal, non-root, signed Alpine base images for production workloads.
+Rebuilt weekly, scanned with Trivy, published with SBOM and provenance.
+
+> Status: draft scaffold. Nothing is published yet. License: to be decided.
+
+## Images
+
+All images live under `ghcr.io/302-digital/secured-runtime/`.
+
+| Image | Purpose |
+|---|---|
+| `root` | Alpine base: user `app` (UID/GID 10001), no package manager, no setuid binaries |
+| `root-build` | Same as `root` plus `apk`. Use only as `FROM` in build stages of derived images |
+| `nginx-static` | nginx for static content, non-root, port 8080, `/healthz` |
+
+## Tags and pinning
+
+- `3.23` moves to the latest build of the Alpine 3.23 series.
+- `3.23-YYYYMMDD` is the weekly build date.
+- Pin by digest in production: `ghcr.io/302-digital/secured-runtime/root:3.23@sha256:...`.
+
+## Properties
+
+- Runs as UID/GID 10001. Compatible with Pod Security `restricted`.
+- No `apk` in the final images; the package database is kept so scanners can read the contents.
+- All `setuid` and `setgid` bits are removed at build time.
+- The nginx image writes only to `/tmp`: works with `readOnlyRootFilesystem` and an `emptyDir` on `/tmp`.
+
+## Verifying images
+
+```bash
+cosign verify ghcr.io/302-digital/secured-runtime/root:3.23 \
+  --certificate-identity-regexp 'https://github.com/302-digital/secured-runtime/\.github/workflows/publish\.yml@.*' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+## Running with a restricted profile
+
+```yaml
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }
+  seccompProfile: { type: RuntimeDefault }
+```
+
+## Adding an image
+
+1. Create `images/<name>/Dockerfile` with `FROM ${ROOT_BUILD}` (the `root-build` image).
+2. Install packages with `apk add --no-cache`.
+3. Make `/usr/local/sbin/sr-harden` the last `RUN`, then set `USER 10001:10001`.
+4. Add the image to the `ci` and `publish` workflows.
+
+## Layout
+
+```
+images/root/           root and root-build (one Dockerfile, two targets)
+images/nginx-static/   example derived image
+.github/workflows/     ci (lint, build, Trivy, smoke tests) and publish (push, sign, attest)
+docs/decisions.md      design decisions
+```
+
+See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
