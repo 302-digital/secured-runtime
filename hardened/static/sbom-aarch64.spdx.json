@@ -1,0 +1,213 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "sbom-sha256:83db672216ec5cf7b5f9424b0b5f6e797ae46cc6e173315d16f16e272cd201b8",
+  "spdxVersion": "SPDX-2.3",
+  "creationInfo": {
+    "created": "2026-11-05T09:17:03Z",
+    "creators": [
+      "Tool: apko (1.5.4)",
+      "Organization: Chainguard, Inc"
+    ],
+    "licenseListVersion": "3.27"
+  },
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://spdx.org/spdxdocs/apko/",
+  "documentDescribes": [
+    "SPDXRef-Package-Image-sha256-30b7152c3eff22e2f06055653e121ff74687d0320df439af619043bdf9f2e198"
+  ],
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-Image-sha256-30b7152c3eff22e2f06055653e121ff74687d0320df439af619043bdf9f2e198",
+      "name": "sha256:30b7152c3eff22e2f06055653e121ff74687d0320df439af619043bdf9f2e198",
+      "versionInfo": "sha256:30b7152c3eff22e2f06055653e121ff74687d0320df439af619043bdf9f2e198",
+      "filesAnalyzed": false,
+      "description": "apko container image",
+      "downloadLocation": "NOASSERTION",
+      "supplier": "Organization: Alpine Linux",
+      "primaryPackagePurpose": "CONTAINER",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "30b7152c3eff22e2f06055653e121ff74687d0320df439af619043bdf9f2e198"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:oci/sr-static@sha256:30b7152c3eff22e2f06055653e121ff74687d0320df439af619043bdf9f2e198?arch=arm64\u0026mediaType=application%2Fvnd.oci.image.manifest.v1%2Bjson\u0026os=linux",
+          "referenceType": "purl"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-ImageLayer-sha256-83db672216ec5cf7b5f9424b0b5f6e797ae46cc6e173315d16f16e272cd201b8",
+      "name": "sha256:83db672216ec5cf7b5f9424b0b5f6e797ae46cc6e173315d16f16e272cd201b8",
+      "versionInfo": "3.23.8",
+      "filesAnalyzed": false,
+      "description": "apko operating system layer",
+      "downloadLocation": "NOASSERTION",
+      "supplier": "Organization: Alpine Linux",
+      "primaryPackagePurpose": "CONTAINER",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:oci/sr-static@sha256:83db672216ec5cf7b5f9424b0b5f6e797ae46cc6e173315d16f16e272cd201b8?arch=arm64\u0026mediaType=application%2Fvnd.oci.image.layer.v1.tar%2Bgzip\u0026os=linux",
+          "referenceType": "purl"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-OperatingSystem-alpine",
+      "name": "alpine",
+      "versionInfo": "3.23.8",
+      "filesAnalyzed": false,
+      "description": "Operating System",
+      "downloadLocation": "NOASSERTION",
+      "supplier": "Organization: Alpine Linux",
+      "primaryPackagePurpose": "OPERATING_SYSTEM"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-alpine-baselayout-data-3.7.2-r0",
+      "name": "alpine-baselayout-data",
+      "versionInfo": "3.7.2-r0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "GPL-2.0-only",
+      "description": "Alpine base dir structure and init scripts",
+      "downloadLocation": "NOASSERTION",
+      "originator": "Organization: Alpine Linux",
+      "supplier": "Organization: Alpine Linux",
+      "sourceInfo": "Package info from apk database",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:apk/alpine/alpine-baselayout-data@3.7.2-r0?arch=noarch",
+          "referenceType": "purl"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-alpine-keys-2.6-r0",
+      "name": "alpine-keys",
+      "versionInfo": "2.6-r0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "description": "Public keys for Alpine Linux packages",
+      "downloadLocation": "NOASSERTION",
+      "originator": "Organization: Alpine Linux",
+      "supplier": "Organization: Alpine Linux",
+      "sourceInfo": "Package info from apk database",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:apk/alpine/alpine-keys@2.6-r0?arch=aarch64",
+          "referenceType": "purl"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-alpine-release-3.23.8-r0",
+      "name": "alpine-release",
+      "versionInfo": "3.23.8-r0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "description": "Alpine release data",
+      "downloadLocation": "NOASSERTION",
+      "originator": "Organization: Alpine Linux",
+      "supplier": "Organization: Alpine Linux",
+      "sourceInfo": "Package info from apk database",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:apk/alpine/alpine-release@3.23.8-r0?arch=noarch",
+          "referenceType": "purl"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-ca-certificates-bundle-20261020-r0",
+      "name": "ca-certificates-bundle",
+      "versionInfo": "20261020-r0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MPL-2.0 AND MIT",
+      "description": "Pre generated bundle of Mozilla certificates",
+      "downloadLocation": "NOASSERTION",
+      "originator": "Organization: Alpine Linux",
+      "supplier": "Organization: Alpine Linux",
+      "sourceInfo": "Package info from apk database",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:apk/alpine/ca-certificates-bundle@20261020-r0?arch=noarch",
+          "referenceType": "purl"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-tzdata-2026f-r0",
+      "name": "tzdata",
+      "versionInfo": "2026f-r0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "LicenseRef-apk-Public-Domain",
+      "description": "Timezone data",
+      "downloadLocation": "NOASSERTION",
+      "originator": "Organization: Alpine Linux",
+      "supplier": "Organization: Alpine Linux",
+      "sourceInfo": "Package info from apk database",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:apk/alpine/tzdata@2026f-r0?arch=noarch",
+          "referenceType": "purl"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-Package-Image-sha256-30b7152c3eff22e2f06055653e121ff74687d0320df439af619043bdf9f2e198",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Package-ImageLayer-sha256-83db672216ec5cf7b5f9424b0b5f6e797ae46cc6e173315d16f16e272cd201b8"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Image-sha256-30b7152c3eff22e2f06055653e121ff74687d0320df439af619043bdf9f2e198",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Package-alpine-baselayout-data-3.7.2-r0"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Image-sha256-30b7152c3eff22e2f06055653e121ff74687d0320df439af619043bdf9f2e198",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Package-alpine-keys-2.6-r0"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Image-sha256-30b7152c3eff22e2f06055653e121ff74687d0320df439af619043bdf9f2e198",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Package-alpine-release-3.23.8-r0"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Image-sha256-30b7152c3eff22e2f06055653e121ff74687d0320df439af619043bdf9f2e198",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Package-ca-certificates-bundle-20261020-r0"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Image-sha256-30b7152c3eff22e2f06055653e121ff74687d0320df439af619043bdf9f2e198",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Package-tzdata-2026f-r0"
+    }
+  ],
+  "hasExtractedLicensingInfos": [
+    {
+      "licenseId": "LicenseRef-apk-Public-Domain",
+      "extractedText": "Public-Domain"
+    }
+  ]
+}

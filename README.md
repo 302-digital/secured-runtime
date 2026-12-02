@@ -14,6 +14,7 @@ All images live under `ghcr.io/302-digital/secured-runtime/`.
 | `root` | Alpine base: user `app` (UID/GID 10001), no package manager, no setuid binaries |
 | `root-build` | Same as `root` plus `apk`. Use only as `FROM` in build stages of derived images |
 | `nginx-static` | nginx for static content, non-root, port 8080, `/healthz` |
+| `static` | Shell-less base (~300 KB) for static binaries (Go, Rust): no shell, no executables, user `app` (10001). Built with apko |
 
 ## Tags and pinning
 
@@ -61,6 +62,7 @@ securityContext:
 ```
 images/root/           root and root-build (one Dockerfile, two targets)
 images/nginx-static/   example derived image
+hardened/static/       apko config for the shell-less static image
 .github/workflows/     ci (lint, build, Trivy, smoke tests) and publish (push, sign, attest)
 docs/decisions.md      design decisions
 ```

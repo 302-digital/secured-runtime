@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "images/**"
+      - "hardened/**"
       - ".github/workflows/publish.yml"
       - ".github/workflows/ci.yml"
   schedule:
@@ -93,17 +94,44 @@ jobs:
             ${{ env.NAMESPACE }}/nginx-static:${{ env.SERIES }}
             ${{ env.NAMESPACE }}/nginx-static:${{ env.SERIES }}-${{ steps.stamp.outputs.value }}
 
+      # hardened-образ без шелла: apko публикует сразу мультиархитектурный образ с SBOM.
+      - name: Install apko
+        env:
+          APKO_VERSION: "1.5.5"
+          APKO_SHA256: "75c5c71c8d4b1e56fd3a3b97203d4ce4cf40f6e848f3b837bbb71262c46217b3"
+        run: |
+          set -eu
+          curl -sSfL -o /tmp/apko.tgz \
+            "https://github.com/chainguard-dev/apko/releases/download/v${APKO_VERSION}/apko_${APKO_VERSION}_linux_amd64.tar.gz"
+          echo "${APKO_SHA256}  /tmp/apko.tgz" | sha256sum -c -
+          mkdir -p /tmp/apko-dist && tar -xzf /tmp/apko.tgz -C /tmp/apko-dist
+          install "$(find /tmp/apko-dist -name apko -type f | head -1)" /usr/local/bin/apko
+
+      - name: static
+        id: static
+        env:
+          STAMP: ${{ steps.stamp.outputs.value }}
+        run: |
+          set -eu
+          apko publish hardened/static/apko.yaml \
+            "$NAMESPACE/static:$SERIES" "$NAMESPACE/static:$SERIES-$STAMP" \
+            --image-refs /tmp/static.refs
+          ref="$(head -1 /tmp/static.refs)"
+          echo "digest=${ref##*@}" >> "$GITHUB_OUTPUT"
+
       # Подпись cosign (keyless, OIDC) и аттестация происхождения по digest.
       - name: Sign images
         env:
           ROOT_BUILD_DIGEST: ${{ steps.root_build.outputs.digest }}
           ROOT_DIGEST: ${{ steps.root.outputs.digest }}
           NGINX_DIGEST: ${{ steps.nginx_static.outputs.digest }}
+          STATIC_DIGEST: ${{ steps.static.outputs.digest }}
         run: |
           set -eu
           cosign sign --yes "$NAMESPACE/root-build@$ROOT_BUILD_DIGEST"
           cosign sign --yes "$NAMESPACE/root@$ROOT_DIGEST"
           cosign sign --yes "$NAMESPACE/nginx-static@$NGINX_DIGEST"
+          cosign sign --yes "$NAMESPACE/static@$STATIC_DIGEST"
 
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -115,4 +143,10 @@ jobs:
         with:
           subject-name: ${{ env.NAMESPACE }}/nginx-static
           subject-digest: ${{ steps.nginx_static.outputs.digest }}
+          push-to-registry: true
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.NAMESPACE }}/static
+          subject-digest: ${{ steps.static.outputs.digest }}
           push-to-registry: true

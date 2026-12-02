@@ -7,4 +7,5 @@
 - **Tags:** moving series tag plus a date tag. The date tag is overwritten if the images are published twice on the same day, so consumers pin digests, not tags.
 - **Publishing:** GitHub Actions only after lint, build, Trivy and smoke tests pass. Images are signed with cosign (keyless) and carry provenance and SBOM.
 - **Architectures:** `linux/amd64` and `linux/arm64` (built with QEMU for now, native arm64 runners later).
-- **Out of scope for now:** shell-less images built with apko, admission-time signature checks, VEX documents.
+- **Hardened line:** shell-less images are built with apko from Alpine packages (`hardened/`). `static` is the first one: no shell, no executables, user `app`. `/etc/alpine-release` is kept so scanners detect the OS. Alpine's `nginx` package depends on `/bin/sh`, so a shell-less nginx needs a stub package and is not part of this line yet.
+- **Out of scope for now:** admission-time signature checks, VEX documents, shell-less nginx.

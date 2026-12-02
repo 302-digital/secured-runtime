@@ -1,0 +1,46 @@
+# secured-runtime/static: образ без шелла и без исполняемых файлов, ~300 КБ.
+# Основа для статических бинарей (Go, Rust). Собирается apko из пакетов Alpine.
+contents:
+  repositories:
+    - https://dl-cdn.alpinelinux.org/alpine/v3.23/main
+    - https://dl-cdn.alpinelinux.org/alpine/v3.23/community
+  keyring:
+    - https://alpinelinux.org/keys/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub
+  packages:
+    # alpine-release нужен сканерам: по /etc/alpine-release они определяют ОС и базу уязвимостей
+    - alpine-baselayout-data
+    - alpine-release
+    - ca-certificates-bundle
+    - tzdata
+
+accounts:
+  groups:
+    - groupname: app
+      gid: 10001
+  users:
+    - username: app
+      uid: 10001
+      gid: 10001
+      shell: /sbin/nologin
+      homedir: /home/app
+  run-as: 10001
+
+paths:
+  - path: /home/app
+    type: directory
+    uid: 10001
+    gid: 10001
+    permissions: 0o750
+  - path: /tmp
+    type: directory
+    permissions: 0o1777
+
+annotations:
+  org.opencontainers.image.source: https://github.com/302-digital/secured-runtime
+  org.opencontainers.image.title: secured-runtime static
+  org.opencontainers.image.description: Shell-less non-root base for static binaries
+  org.opencontainers.image.licenses: Apache-2.0
+
+archs:
+  - x86_64
+  - aarch64

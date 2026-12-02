@@ -101,3 +101,51 @@ jobs:
           curl -fsS http://127.0.0.1:8080/healthz
           curl -fsSI http://127.0.0.1:8080/ | grep -i '^x-content-type-options: nosniff'
           docker rm -f sr-nginx
+
+  hardened-static:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Бинарь apko из релиза с проверкой SHA256.
+      - name: Install apko
+        env:
+          APKO_VERSION: "1.5.5"
+          APKO_SHA256: "75c5c71c8d4b1e56fd3a3b97203d4ce4cf40f6e848f3b837bbb71262c46217b3"
+        run: |
+          set -eu
+          curl -sSfL -o /tmp/apko.tgz \
+            "https://github.com/chainguard-dev/apko/releases/download/v${APKO_VERSION}/apko_${APKO_VERSION}_linux_amd64.tar.gz"
+          echo "${APKO_SHA256}  /tmp/apko.tgz" | sha256sum -c -
+          mkdir -p /tmp/apko-dist && tar -xzf /tmp/apko.tgz -C /tmp/apko-dist
+          install "$(find /tmp/apko-dist -name apko -type f | head -1)" /usr/local/bin/apko
+          apko version
+
+      - name: Build static (amd64)
+        run: apko build hardened/static/apko.yaml sr/static:ci /tmp/static.tar --arch x86_64
+
+      - name: Trivy static
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: /tmp/static.tar
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Check static contents
+        run: |
+          set -eu
+          img="$(docker load -i /tmp/static.tar | sed -n 's/^Loaded image: //p' | head -1)"
+          test -n "$img"
+          test "$(docker inspect --format '{{.Config.User}}' "$img")" = 10001
+          cid="$(docker create "$img" /nonexistent)"
+          docker export "$cid" > /tmp/static-fs.tar
+          docker rm "$cid" >/dev/null
+          # в образе не должно быть исполняемых файлов и setuid/setgid
+          bad="$(tar -tvf /tmp/static-fs.tar | awk '$1 ~ /^-/ && $1 ~ /[xsS]/' || true)"
+          test -z "$bad" || { echo "executable or setuid files:"; echo "$bad"; exit 1; }
+          # сканеры определяют ОС по этим файлам
+          tar -tf /tmp/static-fs.tar | grep -qx 'etc/alpine-release'
+          tar -tf /tmp/static-fs.tar | grep -qx 'etc/os-release'
