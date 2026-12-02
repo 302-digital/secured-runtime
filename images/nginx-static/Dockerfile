@@ -24,7 +24,7 @@ USER 10001:10001
 EXPOSE 8080
 STOPSIGNAL SIGQUIT
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
+  CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
 
 # -e /dev/stderr: nginx открывает встроенный error_log до чтения конфига, без флага от не-root падает.
 ENTRYPOINT ["nginx", "-e", "/dev/stderr", "-g", "daemon off;"]
