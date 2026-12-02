@@ -63,8 +63,25 @@ securityContext:
 images/root/           root and root-build (one Dockerfile, two targets)
 images/nginx-static/   example derived image
 hardened/static/       apko config for the shell-less static image
+examples/go-hello/     Go service on the static image (static binary, health check without a shell)
 .github/workflows/     ci (lint, build, Trivy, smoke tests) and publish (push, sign, attest)
 docs/decisions.md      design decisions
 ```
 
 See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+
+## Example: a Go service on `static`
+
+```dockerfile
+FROM golang:1.25-alpine3.23 AS build
+WORKDIR /src
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app .
+
+FROM ghcr.io/302-digital/secured-runtime/static:3.23
+COPY --from=build /out/app /app
+ENTRYPOINT ["/app"]
+```
+
+There is no shell and no `curl` in `static`, so a `HEALTHCHECK` has to be a command the binary runs itself
+(see `examples/go-hello`). Kubernetes probes do not need this.

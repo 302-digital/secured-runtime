@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [root, nginx-static]
+        dir: [images/root, images/nginx-static, examples/go-hello]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
         with:
-          dockerfile: images/${{ matrix.image }}/Dockerfile
+          dockerfile: ${{ matrix.dir }}/Dockerfile
 
   # Репозиторий и логи CI публичные: секреты и внутренние данные недопустимы.
   secrets:
@@ -149,3 +149,33 @@ jobs:
           # сканеры определяют ОС по этим файлам
           grep -Eq ' (\./)?etc/alpine-release$' /tmp/static-layer.txt
           grep -Eq ' (\./)?etc/os-release( ->.*)?$' /tmp/static-layer.txt
+
+      # Пример приложения на только что собранном static (а не на опубликованном).
+      - name: Build Go example on static
+        run: |
+          set -eu
+          img="$(docker load -i /tmp/static.tar | sed -n 's/^Loaded image: //p' | head -1)"
+          docker build --build-arg BASE="$img" -t sr/go-hello:ci examples/go-hello
+
+      - name: Trivy Go example
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: sr/go-hello:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Run Go example with a restricted profile
+        run: |
+          set -eu
+          docker run -d --name sr-go --read-only --cap-drop ALL \
+            --security-opt no-new-privileges -p 8081:8080 sr/go-hello:ci
+          for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8081/healthz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8081/ | grep -F 'uid=10001'
+          # в образе нет шелла: проверка здоровья вызывается самим бинарём
+          docker exec sr-go /app -healthcheck
+          if docker exec sr-go sh -c true >/dev/null 2>&1; then echo "shell found in image"; exit 1; fi
+          docker image inspect --format 'image size: {{.Size}} bytes' sr/go-hello:ci
+          size="$(docker image inspect --format '{{.Size}}' sr/go-hello:ci)"
+          test "$size" -lt 15000000
+          docker rm -f sr-go
