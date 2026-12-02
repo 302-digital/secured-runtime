@@ -140,12 +140,12 @@ jobs:
           img="$(docker load -i /tmp/static.tar | sed -n 's/^Loaded image: //p' | head -1)"
           test -n "$img"
           test "$(docker inspect --format '{{.Config.User}}' "$img")" = 10001
-          cid="$(docker create "$img" /nonexistent)"
-          docker export "$cid" > /tmp/static-fs.tar
-          docker rm "$cid" >/dev/null
+          # проверяем слой самого образа: docker export добавил бы свои файлы (.dockerenv, hosts и т.д.)
+          layer="$(tar -xOf /tmp/static.tar manifest.json | python3 -c 'import sys,json; print(json.load(sys.stdin)[0]["Layers"][0])')"
+          tar -xOf /tmp/static.tar "$layer" | tar -tzvf - > /tmp/static-layer.txt
           # в образе не должно быть исполняемых файлов и setuid/setgid
-          bad="$(tar -tvf /tmp/static-fs.tar | awk '$1 ~ /^-/ && $1 ~ /[xsS]/' || true)"
+          bad="$(awk '$1 ~ /^-/ && $1 ~ /[xsS]/' /tmp/static-layer.txt || true)"
           test -z "$bad" || { echo "executable or setuid files:"; echo "$bad"; exit 1; }
           # сканеры определяют ОС по этим файлам
-          tar -tf /tmp/static-fs.tar | grep -qx 'etc/alpine-release'
-          tar -tf /tmp/static-fs.tar | grep -qx 'etc/os-release'
+          grep -Eq ' (\./)?etc/alpine-release$' /tmp/static-layer.txt
+          grep -Eq ' (\./)?etc/os-release( ->.*)?$' /tmp/static-layer.txt
