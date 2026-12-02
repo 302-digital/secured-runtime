@@ -11,7 +11,8 @@ FROM alpine:3.23.8@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbad
 
 LABEL org.opencontainers.image.source="https://github.com/302-digital/secured-runtime" \
       org.opencontainers.image.title="secured-runtime root" \
-      org.opencontainers.image.description="Minimal non-root Alpine base (UID 10001)"
+      org.opencontainers.image.description="Minimal non-root Alpine base (UID 10001)" \
+      org.opencontainers.image.licenses="Apache-2.0"
 
 # UID/GID 10001 зашиты числом: Pod Security "restricted" проверяет runAsNonRoot по числу.
 RUN set -eu; \

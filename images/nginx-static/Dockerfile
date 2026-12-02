@@ -8,7 +8,8 @@ FROM ${ROOT_BUILD}
 
 LABEL org.opencontainers.image.source="https://github.com/302-digital/secured-runtime" \
       org.opencontainers.image.title="secured-runtime nginx-static" \
-      org.opencontainers.image.description="nginx for static content, non-root, port 8080"
+      org.opencontainers.image.description="nginx for static content, non-root, port 8080" \
+      org.opencontainers.image.licenses="Apache-2.0"
 
 USER 0:0
 RUN set -eu; \

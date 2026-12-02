@@ -3,7 +3,7 @@
 Minimal, non-root, signed Alpine base images for production workloads.
 Rebuilt weekly, scanned with Trivy, published with SBOM and provenance.
 
-> Status: draft scaffold. Nothing is published yet. License: to be decided.
+> Status: early version. Licensed under Apache-2.0, see [LICENSE](LICENSE).
 
 ## Images
 
