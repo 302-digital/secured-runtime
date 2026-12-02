@@ -68,9 +68,9 @@ jobs:
       - name: Smoke test nginx-static
         run: |
           set -eu
-          docker run -d --name n --read-only --tmpfs /tmp --cap-drop ALL \
+          docker run -d --name sr-nginx --read-only --tmpfs /tmp --cap-drop ALL \
             --security-opt no-new-privileges -p 8080:8080 sr/nginx-static:ci
           for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8080/healthz && break; sleep 1; done
           curl -fsS http://127.0.0.1:8080/healthz
           curl -fsSI http://127.0.0.1:8080/ | grep -i '^x-content-type-options: nosniff'
-          docker rm -f n
+          docker rm -f sr-nginx
