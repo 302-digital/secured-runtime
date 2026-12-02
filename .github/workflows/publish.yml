@@ -6,6 +6,7 @@ on:
     paths:
       - "images/**"
       - "hardened/**"
+      - "examples/**"
       - ".github/workflows/publish.yml"
       - ".github/workflows/ci.yml"
   schedule:
