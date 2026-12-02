@@ -73,7 +73,7 @@ See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 ## Example: a Go service on `static`
 
 ```dockerfile
-FROM golang:1.25-alpine3.23 AS build
+FROM golang:1.27-alpine3.23 AS build
 WORKDIR /src
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app .

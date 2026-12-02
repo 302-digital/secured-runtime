@@ -3,7 +3,7 @@
 # Пример: Go-сервис на secured-runtime/static (без шелла, пользователь app 10001).
 ARG BASE=ghcr.io/302-digital/secured-runtime/static:3.23
 
-FROM golang:1.25-alpine3.23@sha256:27b3069b25647beacd3745b0b2c83e2f9b8d3935455a32cd4531236ee1c960e0 AS build
+FROM golang:1.27-alpine3.23@sha256:f70850ef6ce341e8b6427f677049145d63c0b7ce002d4d7e3d464828b1b96dcd AS build
 WORKDIR /src
 COPY go.mod main.go ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app .

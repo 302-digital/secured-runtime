@@ -8,3 +8,7 @@ updates:
     directory: /images/root
     schedule:
       interval: weekly
+  - package-ecosystem: docker
+    directory: /examples/go-hello
+    schedule:
+      interval: weekly
