@@ -18,7 +18,7 @@ All images live under `ghcr.io/302-digital/secured-runtime/`.
 ## Tags and pinning
 
 - `3.23` moves to the latest build of the Alpine 3.23 series.
-- `3.23-YYYYMMDD` is the weekly build date.
+- `3.23-YYYYMMDD` is the build date (overwritten if published twice on the same day).
 - Pin by digest in production: `ghcr.io/302-digital/secured-runtime/root:3.23@sha256:...`.
 
 ## Properties
