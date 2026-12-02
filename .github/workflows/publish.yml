@@ -116,8 +116,11 @@ jobs:
           apko publish hardened/static/apko.yaml \
             "$NAMESPACE/static:$SERIES" "$NAMESPACE/static:$SERIES-$STAMP" \
             --image-refs /tmp/static.refs
-          ref="$(head -1 /tmp/static.refs)"
-          echo "digest=${ref##*@}" >> "$GITHUB_OUTPUT"
+          # digest ИНДЕКСА берём из реестра: в /tmp/static.refs первой идёт ссылка на манифест amd64,
+          # а подпись должна лежать на индексе, на который указывает тег
+          digest="$(docker buildx imagetools inspect "$NAMESPACE/static:$SERIES" --format '{{.Manifest.Digest}}')"
+          case "$digest" in sha256:*) ;; *) echo "bad digest: $digest"; exit 1;; esac
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       # Подпись cosign (keyless, OIDC) и аттестация происхождения по digest.
       - name: Sign images
@@ -150,3 +153,21 @@ jobs:
           subject-name: ${{ env.NAMESPACE }}/static
           subject-digest: ${{ steps.static.outputs.digest }}
           push-to-registry: true
+
+      # Самопроверка: опубликованные теги должны быть подписаны этим workflow.
+      - name: Verify signatures
+        env:
+          IDENTITY: https://github.com/302-digital/secured-runtime/\.github/workflows/publish\.yml@.*
+          ISSUER: https://token.actions.githubusercontent.com
+        run: |
+          set -eu
+          for img in root-build root nginx-static static; do
+            cosign verify "$NAMESPACE/$img:$SERIES" \
+              --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" >/dev/null
+            echo "signature ok: $img"
+          done
+          for img in root nginx-static static; do
+            cosign verify-attestation "$NAMESPACE/$img:$SERIES" --type https://slsa.dev/provenance/v1 \
+              --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" >/dev/null
+            echo "provenance ok: $img"
+          done
