@@ -123,6 +123,41 @@ jobs:
           case "$digest" in sha256:*) ;; *) echo "bad digest: $digest"; exit 1;; esac
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
+      # Node: Alpine-пакеты зависят от /bin/sh, зависимость закрывает заглушка sr-no-shell (melange).
+      - name: Install melange
+        env:
+          MELANGE_VERSION: "0.66.2"
+          MELANGE_SHA256: "0d9f9ac8b59b71f0626af5e37d5025ae39b01e1b6aecc21e93dd2a39f1d612d1"
+        run: |
+          set -eu
+          curl -sSfL -o /tmp/melange.tgz \
+            "https://github.com/chainguard-dev/melange/releases/download/v${MELANGE_VERSION}/melange_${MELANGE_VERSION}_linux_amd64.tar.gz"
+          echo "${MELANGE_SHA256}  /tmp/melange.tgz" | sha256sum -c -
+          mkdir -p /tmp/melange-dist && tar -xzf /tmp/melange.tgz -C /tmp/melange-dist
+          install "$(find /tmp/melange-dist -name melange -type f | head -1)" /usr/local/bin/melange
+
+      # Заглушка собирается под обе архитектуры (arm64 через QEMU) и подписывается одноразовым ключом.
+      - name: Build sr-no-shell stub
+        run: |
+          set -eu
+          melange keygen melange.rsa
+          melange build hardened/packages/sr-no-shell.yaml \
+            --arch x86_64,aarch64 --signing-key melange.rsa --out-dir packages --runner docker
+          find packages -type f
+
+      - name: node
+        id: node
+        env:
+          STAMP: ${{ steps.stamp.outputs.value }}
+        run: |
+          set -eu
+          apko publish hardened/node/apko.yaml \
+            "$NAMESPACE/node:24" "$NAMESPACE/node:24-$STAMP" \
+            --image-refs /tmp/node.refs
+          digest="$(docker buildx imagetools inspect "$NAMESPACE/node:24" --format '{{.Manifest.Digest}}')"
+          case "$digest" in sha256:*) ;; *) echo "bad digest: $digest"; exit 1;; esac
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
       # Подпись cosign (keyless, OIDC) и аттестация происхождения по digest.
       - name: Sign images
         env:
@@ -130,12 +165,14 @@ jobs:
           ROOT_DIGEST: ${{ steps.root.outputs.digest }}
           NGINX_DIGEST: ${{ steps.nginx_static.outputs.digest }}
           STATIC_DIGEST: ${{ steps.static.outputs.digest }}
+          NODE_DIGEST: ${{ steps.node.outputs.digest }}
         run: |
           set -eu
           cosign sign --yes "$NAMESPACE/root-build@$ROOT_BUILD_DIGEST"
           cosign sign --yes "$NAMESPACE/root@$ROOT_DIGEST"
           cosign sign --yes "$NAMESPACE/nginx-static@$NGINX_DIGEST"
           cosign sign --yes "$NAMESPACE/static@$STATIC_DIGEST"
+          cosign sign --yes "$NAMESPACE/node@$NODE_DIGEST"
 
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -155,6 +192,12 @@ jobs:
           subject-digest: ${{ steps.static.outputs.digest }}
           push-to-registry: true
 
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.NAMESPACE }}/node
+          subject-digest: ${{ steps.node.outputs.digest }}
+          push-to-registry: true
+
       # Самопроверка: опубликованные теги должны быть подписаны этим workflow.
       - name: Verify signatures
         env:
@@ -172,3 +215,10 @@ jobs:
               --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" >/dev/null
             echo "provenance ok: $img"
           done
+          # у node тег по мажору Node, а не по серии Alpine
+          cosign verify "$NAMESPACE/node:24" \
+            --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" >/dev/null
+          echo "signature ok: node"
+          cosign verify-attestation "$NAMESPACE/node:24" --type https://slsa.dev/provenance/v1 \
+            --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" >/dev/null
+          echo "provenance ok: node"
