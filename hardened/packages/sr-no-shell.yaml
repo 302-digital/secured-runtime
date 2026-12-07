@@ -1,0 +1,29 @@
+# Пакет-заглушка: удовлетворяет зависимости "/bin/sh" у пакетов Alpine (nginx, nodejs,
+# ca-certificates и других), но шелл в образ не кладёт. Собирается melange в CI.
+package:
+  name: sr-no-shell
+  version: 1.0.0
+  epoch: 0
+  description: Satisfies /bin/sh dependencies without shipping a shell
+  copyright:
+    - license: Apache-2.0
+  dependencies:
+    provides:
+      - /bin/sh=1.0.0
+    provider-priority: 1000
+
+# busybox нужен только среде сборки, чтобы выполнить шаг pipeline. В итоговый пакет он не попадает.
+environment:
+  contents:
+    repositories:
+      - https://dl-cdn.alpinelinux.org/alpine/v3.23/main
+    keyring:
+      - https://alpinelinux.org/keys/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub
+    packages:
+      - busybox
+
+pipeline:
+  - runs: |
+      mkdir -p "${{targets.destdir}}/usr/share/doc/sr-no-shell"
+      echo "Stub package: provides the /bin/sh dependency only, there is no shell in this image." \
+        > "${{targets.destdir}}/usr/share/doc/sr-no-shell/README"

@@ -1,0 +1,53 @@
+# secured-runtime/node: Node.js (ветка LTS из Alpine) без шелла и пакетного менеджера.
+# Пакеты Alpine зависят от /bin/sh; зависимость закрывает заглушка sr-no-shell (melange),
+# которую CI кладёт в локальный репозиторий ./packages.
+contents:
+  repositories:
+    - ./packages
+    - https://dl-cdn.alpinelinux.org/alpine/v3.23/main
+    - https://dl-cdn.alpinelinux.org/alpine/v3.23/community
+  keyring:
+    - ./melange.rsa.pub
+    - https://alpinelinux.org/keys/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub
+  packages:
+    - sr-no-shell
+    - alpine-baselayout-data
+    - alpine-release
+    - ca-certificates-bundle
+    - tzdata
+    - nodejs
+
+accounts:
+  groups:
+    - groupname: app
+      gid: 10001
+  users:
+    - username: app
+      uid: 10001
+      gid: 10001
+      shell: /sbin/nologin
+      homedir: /home/app
+  run-as: 10001
+
+entrypoint:
+  command: /usr/bin/node
+
+paths:
+  - path: /home/app
+    type: directory
+    uid: 10001
+    gid: 10001
+    permissions: 0o750
+  - path: /tmp
+    type: directory
+    permissions: 0o1777
+
+annotations:
+  org.opencontainers.image.source: https://github.com/302-digital/secured-runtime
+  org.opencontainers.image.title: secured-runtime node
+  org.opencontainers.image.description: Shell-less non-root Node.js (LTS) runtime
+  org.opencontainers.image.licenses: Apache-2.0
+
+archs:
+  - x86_64
+  - aarch64

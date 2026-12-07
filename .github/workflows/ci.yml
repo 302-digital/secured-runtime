@@ -179,3 +179,76 @@ jobs:
           size="$(docker image inspect --format '{{.Size}}' sr/go-hello:ci)"
           test "$size" -lt 15000000
           docker rm -f sr-go
+
+  hardened-node:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install apko and melange
+        env:
+          APKO_VERSION: "1.5.5"
+          APKO_SHA256: "75c5c71c8d4b1e56fd3a3b97203d4ce4cf40f6e848f3b837bbb71262c46217b3"
+          MELANGE_VERSION: "0.66.2"
+          MELANGE_SHA256: "0d9f9ac8b59b71f0626af5e37d5025ae39b01e1b6aecc21e93dd2a39f1d612d1"
+        run: |
+          set -eu
+          curl -sSfL -o /tmp/apko.tgz \
+            "https://github.com/chainguard-dev/apko/releases/download/v${APKO_VERSION}/apko_${APKO_VERSION}_linux_amd64.tar.gz"
+          echo "${APKO_SHA256}  /tmp/apko.tgz" | sha256sum -c -
+          mkdir -p /tmp/apko-dist && tar -xzf /tmp/apko.tgz -C /tmp/apko-dist
+          install "$(find /tmp/apko-dist -name apko -type f | head -1)" /usr/local/bin/apko
+          curl -sSfL -o /tmp/melange.tgz \
+            "https://github.com/chainguard-dev/melange/releases/download/v${MELANGE_VERSION}/melange_${MELANGE_VERSION}_linux_amd64.tar.gz"
+          echo "${MELANGE_SHA256}  /tmp/melange.tgz" | sha256sum -c -
+          mkdir -p /tmp/melange-dist && tar -xzf /tmp/melange.tgz -C /tmp/melange-dist
+          install "$(find /tmp/melange-dist -name melange -type f | head -1)" /usr/local/bin/melange
+          apko version
+          melange version
+
+      # Заглушка /bin/sh подписывается одноразовым ключом: пакет собирается и используется в одном прогоне.
+      - name: Build sr-no-shell stub (melange)
+        run: |
+          set -eu
+          melange keygen melange.rsa
+          melange build hardened/packages/sr-no-shell.yaml \
+            --arch x86_64 --signing-key melange.rsa --out-dir packages --runner docker
+          find packages -type f
+
+      - name: Build node (amd64)
+        run: apko build hardened/node/apko.yaml sr/node:ci /tmp/node.tar --arch x86_64
+
+      - name: Trivy node
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: /tmp/node.tar
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Check node image
+        run: |
+          set -eu
+          img="$(docker load -i /tmp/node.tar | sed -n 's/^Loaded image: //p' | head -1)"
+          test -n "$img"
+          test "$(docker inspect --format '{{.Config.User}}' "$img")" = 10001
+          layer="$(tar -xOf /tmp/node.tar manifest.json | python3 -c 'import sys,json; print(json.load(sys.stdin)[0]["Layers"][0])')"
+          tar -xOf /tmp/node.tar "$layer" | tar -tzvf - > /tmp/node-layer.txt
+          # шелла и пакетного менеджера нет
+          if grep -Eq ' (\./)?(bin/(sh|ash|busybox)|usr/bin/busybox|sbin/apk)( |$)' /tmp/node-layer.txt; then
+            echo "shell or package manager found:"; grep -E ' (\./)?(bin/|sbin/apk)' /tmp/node-layer.txt | head; exit 1
+          fi
+          # в базе пакетов нет busybox, есть заглушка
+          tar -xOf /tmp/node.tar "$layer" | tar -xzOf - lib/apk/db/installed > /tmp/node-db.txt
+          if grep -q '^P:busybox' /tmp/node-db.txt; then echo 'busybox in package db'; exit 1; fi
+          grep -q '^P:sr-no-shell$' /tmp/node-db.txt
+          grep -q '^P:nodejs$' /tmp/node-db.txt
+          # сканеры определяют ОС
+          grep -Eq ' (\./)?etc/alpine-release$' /tmp/node-layer.txt
+          # node запускается под UID 10001, шелла нет и в рантайме
+          out="$(docker run --rm "$img" -e 'console.log(process.version, process.getuid())')"
+          echo "node: $out"
+          echo "$out" | grep -Eq '^v24\.[0-9]+\.[0-9]+ 10001$'
+          if docker run --rm --entrypoint /bin/sh "$img" -c true >/dev/null 2>&1; then echo "shell runs"; exit 1; fi
