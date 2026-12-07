@@ -241,7 +241,8 @@ jobs:
             echo "shell or package manager found:"; grep -E ' (\./)?(bin/|sbin/apk)' /tmp/node-layer.txt | head; exit 1
           fi
           # в базе пакетов нет busybox, есть заглушка
-          tar -xOf /tmp/node.tar "$layer" | tar -xzOf - lib/apk/db/installed > /tmp/node-db.txt
+          tar -xOf /tmp/node.tar "$layer" | tar -xzOf - --wildcards '*lib/apk/db/installed' > /tmp/node-db.txt
+          test -s /tmp/node-db.txt
           if grep -q '^P:busybox' /tmp/node-db.txt; then echo 'busybox in package db'; exit 1; fi
           grep -q '^P:sr-no-shell$' /tmp/node-db.txt
           grep -q '^P:nodejs$' /tmp/node-db.txt
