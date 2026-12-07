@@ -1,6 +1,7 @@
 # secured-runtime/node: Node.js (ветка LTS из Alpine) без шелла и пакетного менеджера.
 # Пакеты Alpine зависят от /bin/sh; зависимость закрывает заглушка sr-no-shell (melange),
 # которую CI кладёт в локальный репозиторий ./packages.
+# Публикуется как ghcr.io/302-digital/secured-runtime/node:24 (amd64 и arm64).
 contents:
   repositories:
     - ./packages

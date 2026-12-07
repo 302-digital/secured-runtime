@@ -14,6 +14,7 @@ All images live under `ghcr.io/302-digital/secured-runtime/`.
 | `root` | Alpine base: user `app` (UID/GID 10001), no package manager, no setuid binaries |
 | `root-build` | Same as `root` plus `apk`. Use only as `FROM` in build stages of derived images |
 | `nginx-static` | nginx for static content, non-root, port 8080, `/healthz` |
+| `node` | Node.js 24 LTS, no shell, no package manager, user `app` (10001). Built with apko; a stub package provides `/bin/sh` for Alpine dependencies |
 | `static` | Shell-less base (~300 KB) for static binaries (Go, Rust): no shell, no executables, user `app` (10001). Built with apko |
 
 ## Tags and pinning
@@ -63,6 +64,8 @@ securityContext:
 images/root/           root and root-build (one Dockerfile, two targets)
 images/nginx-static/   example derived image
 hardened/static/       apko config for the shell-less static image
+hardened/node/         apko config for the shell-less Node.js image
+hardened/packages/     melange stub package that provides /bin/sh without a shell
 examples/go-hello/     Go service on the static image (static binary, health check without a shell)
 .github/workflows/     ci (lint, build, Trivy, smoke tests) and publish (push, sign, attest)
 docs/decisions.md      design decisions
