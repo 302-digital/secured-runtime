@@ -1,0 +1,54 @@
+# secured-runtime/python: Python (ветка из Alpine 3.23) без шелла и пакетного менеджера.
+# Зависимости приложения ставятся на стадии сборки в venv и копируются сюда (см. examples/python-hello).
+# Публикуется как ghcr.io/302-digital/secured-runtime/python:3.12 (amd64 и arm64).
+contents:
+  repositories:
+    - https://dl-cdn.alpinelinux.org/alpine/v3.23/main
+    - https://dl-cdn.alpinelinux.org/alpine/v3.23/community
+  keyring:
+    - https://alpinelinux.org/keys/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub
+  packages:
+    - alpine-baselayout-data
+    - alpine-release
+    - ca-certificates-bundle
+    - tzdata
+    - python3
+
+accounts:
+  groups:
+    - groupname: app
+      gid: 10001
+  users:
+    - username: app
+      uid: 10001
+      gid: 10001
+      shell: /sbin/nologin
+      homedir: /home/app
+  run-as: 10001
+
+entrypoint:
+  command: /usr/bin/python3
+
+environment:
+  PYTHONUNBUFFERED: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+
+paths:
+  - path: /home/app
+    type: directory
+    uid: 10001
+    gid: 10001
+    permissions: 0o750
+  - path: /tmp
+    type: directory
+    permissions: 0o1777
+
+annotations:
+  org.opencontainers.image.source: https://github.com/302-digital/secured-runtime
+  org.opencontainers.image.title: secured-runtime python
+  org.opencontainers.image.description: Shell-less non-root Python runtime
+  org.opencontainers.image.licenses: Apache-2.0
+
+archs:
+  - x86_64
+  - aarch64

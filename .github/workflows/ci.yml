@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dir: [images/root, images/nginx-static, examples/go-hello, examples/rust-hello]
+        dir: [images/root, images/nginx-static, examples/go-hello, examples/rust-hello, examples/python-hello]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -207,6 +207,83 @@ jobs:
           echo "image size: $size bytes"
           test "$size" -lt 15000000
           docker rm -f sr-rust
+
+  hardened-python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install apko
+        env:
+          APKO_VERSION: "1.5.5"
+          APKO_SHA256: "75c5c71c8d4b1e56fd3a3b97203d4ce4cf40f6e848f3b837bbb71262c46217b3"
+        run: |
+          set -eu
+          curl -sSfL -o /tmp/apko.tgz \
+            "https://github.com/chainguard-dev/apko/releases/download/v${APKO_VERSION}/apko_${APKO_VERSION}_linux_amd64.tar.gz"
+          echo "${APKO_SHA256}  /tmp/apko.tgz" | sha256sum -c -
+          mkdir -p /tmp/apko-dist && tar -xzf /tmp/apko.tgz -C /tmp/apko-dist
+          install "$(find /tmp/apko-dist -name apko -type f | head -1)" /usr/local/bin/apko
+          apko version
+
+      - name: Build python (amd64)
+        run: apko build hardened/python/apko.yaml sr/python:ci /tmp/python.tar --arch x86_64
+
+      - name: Trivy python
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: /tmp/python.tar
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Check python image
+        run: |
+          set -eu
+          img="$(docker load -i /tmp/python.tar | sed -n 's/^Loaded image: //p' | head -1)"
+          test -n "$img"
+          echo "BASE_IMG=$img" >> "$GITHUB_ENV"
+          test "$(docker inspect --format '{{.Config.User}}' "$img")" = 10001
+          layer="$(tar -xOf /tmp/python.tar manifest.json | python3 -c 'import sys,json; print(json.load(sys.stdin)[0]["Layers"][0])')"
+          tar -xOf /tmp/python.tar "$layer" | tar -tzvf - > /tmp/python-layer.txt
+          if grep -Eq ' (\./)?(bin/(sh|ash|busybox)|usr/bin/busybox|sbin/apk)( |$)' /tmp/python-layer.txt; then
+            echo "shell or package manager found:"; grep -E ' (\./)?(bin/|sbin/apk)' /tmp/python-layer.txt | head; exit 1
+          fi
+          tar -xOf /tmp/python.tar "$layer" | tar -xzOf - --wildcards '*lib/apk/db/installed' > /tmp/python-db.txt
+          if grep -q '^P:busybox' /tmp/python-db.txt; then echo 'busybox in package db'; exit 1; fi
+          grep -q '^P:python3$' /tmp/python-db.txt
+          grep -Eq ' (\./)?etc/alpine-release$' /tmp/python-layer.txt
+          bad="$(awk '$1 ~ /^-/ && $1 ~ /[sS]/' /tmp/python-layer.txt || true)"
+          test -z "$bad" || { echo "setuid files:"; echo "$bad"; exit 1; }
+          out="$(docker run --rm "$img" -c 'import os,sys,ssl,sqlite3,zlib,ctypes,json; print(sys.version_info.major, sys.version_info.minor, os.getuid())')"
+          echo "python: $out"
+          echo "$out" | grep -Eq '^3 12 10001$'
+          if docker run --rm --entrypoint /bin/sh "$img" -c true >/dev/null 2>&1; then echo "shell runs"; exit 1; fi
+
+      - name: Build Python example on python
+        run: docker build --build-arg BASE="$BASE_IMG" -t sr/python-hello:ci examples/python-hello
+
+      - name: Trivy Python example
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: sr/python-hello:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Run Python example with a restricted profile
+        run: |
+          set -eu
+          docker run -d --name sr-py --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges -p 8084:8080 sr/python-hello:ci
+          for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8084/healthz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8084/ | grep -F 'uid=10001'
+          docker exec sr-py /venv/bin/python /app/app.py -healthcheck
+          if docker exec sr-py /bin/sh -c true >/dev/null 2>&1; then echo "shell found in image"; exit 1; fi
+          docker image inspect --format 'image size: {{.Size}} bytes' sr/python-hello:ci
+          docker rm -f sr-py
 
   hardened-node:
     runs-on: ubuntu-24.04

@@ -16,3 +16,7 @@ updates:
     directory: /examples/rust-hello
     schedule:
       interval: weekly
+  - package-ecosystem: docker
+    directory: /examples/python-hello
+    schedule:
+      interval: weekly
