@@ -55,10 +55,26 @@ jobs:
           DHI_STATIC: ${{ inputs.dhi_static }}
           DHI_NODE: ${{ inputs.dhi_node }}
           DHI_NGINX: ${{ inputs.dhi_nginx }}
+          DHI_USER: ${{ secrets.DHI_USER }}
+          DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
         run: |
           set -eu
           refs="$NS/static:3.23 dhi.io/static:$DHI_STATIC $NS/node:24 dhi.io/node:$DHI_NODE $NS/nginx-hardened:3.23 dhi.io/nginx:$DHI_NGINX"
-          for r in $refs; do docker pull -q "$r" >/dev/null; done
+          bad=""
+          for r in $refs; do
+            echo "pull $r"
+            docker pull -q "$r" >/dev/null || { echo "::error::не удалось скачать $r"; bad="$bad $r"; }
+          done
+          if [ -n "$bad" ]; then
+            echo "Не скачались:$bad"
+            # теги DHI, чтобы подставить правильные во входы запуска
+            for img in static node nginx; do
+              tok="$(curl -s -u "$DHI_USER:$DHI_TOKEN" "https://dhi.io/token?service=registry.docker.io&scope=repository:$img:pull" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("token",""))')"
+              echo "== теги dhi.io/$img:"
+              curl -s -H "Authorization: Bearer $tok" "https://dhi.io/v2/$img/tags/list" | head -c 1500; echo
+            done
+            exit 1
+          fi
           {
             echo "## secured-runtime против DHI ($(date -u +%F))"
             echo

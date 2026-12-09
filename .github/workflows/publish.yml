@@ -141,10 +141,22 @@ jobs:
         run: |
           set -eu
           melange keygen melange.rsa
-          melange build hardened/packages/sr-no-shell.yaml \
-            --arch x86_64,aarch64 --signing-key melange.rsa --out-dir packages --runner docker
-          melange build hardened/packages/sr-nginx-config.yaml \
-            --arch x86_64,aarch64 --signing-key melange.rsa --out-dir packages --runner docker
+          # По одной архитектуре и одному пакету: параллельная сборка двух архитектур иногда падала
+          # с "unable to populate workspace: open hardened/packages/test-dirfs-0" (гонка внутри melange).
+          # Плюс до трёх попыток на случай такого же плавающего сбоя.
+          for pkg in sr-no-shell sr-nginx-config; do
+            for arch in x86_64 aarch64; do
+              ok=""
+              for try in 1 2 3; do
+                if melange build "hardened/packages/$pkg.yaml" \
+                    --arch "$arch" --signing-key melange.rsa --out-dir packages --runner docker; then
+                  ok=1; break
+                fi
+                echo "melange build $pkg/$arch failed (try $try)"; sleep 5
+              done
+              test -n "$ok"
+            done
+          done
           find packages -type f
 
       - name: node
