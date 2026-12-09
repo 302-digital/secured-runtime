@@ -11,7 +11,7 @@ def sh(*args, check=True):
 
 def inspect(ref):
     d = json.loads(sh("docker", "image", "inspect", ref).stdout)[0]
-    return d["Size"], d["Config"].get("User") or "root (не задан)"
+    return d["Size"], d["Config"].get("User") or "root (не задан)", (d.get("Created") or "")[:10]
 
 
 def has_shell(ref):
@@ -22,7 +22,10 @@ def has_shell(ref):
 def vulns(ref):
     out = sh("trivy", "image", "--image-src", "docker", "--scanners", "vuln",
              "--format", "json", "--quiet", ref).stdout
-    res = json.loads(out).get("Results") or []
+    doc = json.loads(out)
+    os_ = (doc.get("Metadata") or {}).get("OS") or {}
+    os_name = f"{os_.get('Family', '?')} {os_.get('Name', '')}".strip() if os_ else "не определена"
+    res = doc.get("Results") or []
     sev = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
     fixable_hc = 0
     total = 0
@@ -34,21 +37,21 @@ def vulns(ref):
                 sev[s] += 1
             if s in ("HIGH", "CRITICAL") and v.get("FixedVersion"):
                 fixable_hc += 1
-    return sev, fixable_hc, total
+    return sev, fixable_hc, total, os_name
 
 
 def row(label, ref):
-    size, user = inspect(ref)
-    sev, fixable, total = vulns(ref)
-    return (f"| {label} | `{ref}` | {size / 1e6:.1f} МБ | {user} | "
+    size, user, created = inspect(ref)
+    sev, fixable, total, os_name = vulns(ref)
+    return (f"| {label} | `{ref}` | {created} | {os_name} | {size / 1e6:.1f} МБ | {user} | "
             f"{'да' if has_shell(ref) else 'нет'} | {sev['CRITICAL']} | {sev['HIGH']} | "
             f"{fixable} | {sev['MEDIUM']} | {sev['LOW']} |")
 
 
 def main():
     pairs = [p.split("=", 1) for p in sys.argv[1:]]  # метка=образ
-    print("| Образ | Ссылка | Размер | Пользователь | Шелл | CRIT | HIGH | HIGH+CRIT с фиксом | MED | LOW |")
-    print("|---|---|---|---|---|---|---|---|---|---|")
+    print("| Образ | Ссылка | Собран | ОС по Trivy | Размер | Пользователь | Шелл | CRIT | HIGH | HIGH+CRIT с фиксом | MED | LOW |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
     for label, ref in pairs:
         print(row(label, ref))
 

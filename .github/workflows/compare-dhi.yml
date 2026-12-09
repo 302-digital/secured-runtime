@@ -59,7 +59,9 @@ jobs:
           DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
         run: |
           set -eu
-          refs="$NS/static:3.23 dhi.io/static:$DHI_STATIC $NS/node:24 dhi.io/node:$DHI_NODE $NS/nginx-hardened:3.23 dhi.io/nginx:$DHI_NGINX"
+          # CONTROL: заведомо старый образ с известными CVE, проверяет, что сканер вообще что-то находит
+          CONTROL=alpine:3.18
+          refs="$NS/static:3.23 dhi.io/static:$DHI_STATIC $NS/node:24 dhi.io/node:$DHI_NODE $NS/nginx-hardened:3.23 dhi.io/nginx:$DHI_NGINX dhi.io/nginx:1-alpine3.23 $CONTROL"
           bad=""
           for r in $refs; do
             echo "pull $r"
@@ -83,7 +85,8 @@ jobs:
             python3 scripts/compare-images.py \
               "наш static=$NS/static:3.23" "DHI static=dhi.io/static:$DHI_STATIC" \
               "наш node=$NS/node:24" "DHI node=dhi.io/node:$DHI_NODE" \
-              "наш nginx=$NS/nginx-hardened:3.23" "DHI nginx=dhi.io/nginx:$DHI_NGINX"
+              "наш nginx=$NS/nginx-hardened:3.23" "DHI nginx=dhi.io/nginx:$DHI_NGINX" \
+              "DHI nginx (новее)=dhi.io/nginx:1-alpine3.23" "КОНТРОЛЬ=$CONTROL"
             echo
-            echo "Один сканер (Trivy $(trivy --version | head -1 | awk '{print $2}')) и одна база на все образы. Версии пакетов у образов разные, сравнивать надо с оглядкой."
+            echo "Один сканер (Trivy $(trivy --version | head -1 | awk '{print $2}')) и одна база на все образы. Версии пакетов у образов разные, сравнивать надо с оглядкой. Строка КОНТРОЛЬ должна показывать уязвимости, иначе сканер слеп."
           } | tee -a "$GITHUB_STEP_SUMMARY"
