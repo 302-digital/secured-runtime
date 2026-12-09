@@ -167,9 +167,9 @@ jobs:
         run: |
           set -eu
           apko publish hardened/nginx/apko.yaml \
-            "$NAMESPACE/nginx:$SERIES" "$NAMESPACE/nginx:$SERIES-$STAMP" \
+            "$NAMESPACE/nginx-hardened:$SERIES" "$NAMESPACE/nginx-hardened:$SERIES-$STAMP" \
             --image-refs /tmp/hnginx.refs
-          digest="$(docker buildx imagetools inspect "$NAMESPACE/nginx:$SERIES" --format '{{.Manifest.Digest}}')"
+          digest="$(docker buildx imagetools inspect "$NAMESPACE/nginx-hardened:$SERIES" --format '{{.Manifest.Digest}}')"
           case "$digest" in sha256:*) ;; *) echo "bad digest: $digest"; exit 1;; esac
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
@@ -189,7 +189,7 @@ jobs:
           cosign sign --yes "$NAMESPACE/nginx-static@$NGINX_DIGEST"
           cosign sign --yes "$NAMESPACE/static@$STATIC_DIGEST"
           cosign sign --yes "$NAMESPACE/node@$NODE_DIGEST"
-          cosign sign --yes "$NAMESPACE/nginx@$HNGINX_DIGEST"
+          cosign sign --yes "$NAMESPACE/nginx-hardened@$HNGINX_DIGEST"
 
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -217,7 +217,7 @@ jobs:
 
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-name: ${{ env.NAMESPACE }}/nginx
+          subject-name: ${{ env.NAMESPACE }}/nginx-hardened
           subject-digest: ${{ steps.hnginx.outputs.digest }}
           push-to-registry: true
 
@@ -228,12 +228,12 @@ jobs:
           ISSUER: https://token.actions.githubusercontent.com
         run: |
           set -eu
-          for img in root-build root nginx-static static nginx; do
+          for img in root-build root nginx-static static nginx-hardened; do
             cosign verify "$NAMESPACE/$img:$SERIES" \
               --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" >/dev/null
             echo "signature ok: $img"
           done
-          for img in root nginx-static static nginx; do
+          for img in root nginx-static static nginx-hardened; do
             cosign verify-attestation "$NAMESPACE/$img:$SERIES" --type https://slsa.dev/provenance/v1 \
               --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" >/dev/null
             echo "provenance ok: $img"
