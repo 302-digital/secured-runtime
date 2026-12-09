@@ -67,6 +67,7 @@ hardened/static/       apko config for the shell-less static image
 hardened/node/         apko config for the shell-less Node.js image
 hardened/packages/     melange stub package that provides /bin/sh without a shell
 examples/go-hello/     Go service on the static image (static binary, health check without a shell)
+examples/rust-hello/   Rust service on the static image (musl, std only)
 .github/workflows/     ci (lint, build, Trivy, smoke tests) and publish (push, sign, attest)
 docs/decisions.md      design decisions
 ```
