@@ -1,5 +1,9 @@
 # secured-runtime
 
+[![publish](https://github.com/302-digital/secured-runtime/actions/workflows/publish.yml/badge.svg)](https://github.com/302-digital/secured-runtime/actions/workflows/publish.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/302-digital/secured-runtime/badge)](https://scorecard.dev/viewer/?uri=github.com/302-digital/secured-runtime)
+
 Minimal, non-root, signed Alpine base images for production workloads.
 Rebuilt weekly, scanned with Trivy, published with SBOM and provenance.
 
