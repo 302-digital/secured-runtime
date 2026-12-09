@@ -1,0 +1,71 @@
+# Сравнение наших hardened-образов с Docker Hardened Images (DHI) одним сканером и одной базой.
+# Запускается вручную. DHI тянутся с dhi.io только после входа в Docker Hub, поэтому нужны секреты
+# DHI_USER и DHI_TOKEN (read-only токен Docker Hub). Теги DHI задаются входами: проверьте их в каталоге.
+name: compare-dhi
+
+on:
+  workflow_dispatch:
+    inputs:
+      dhi_static:
+        description: Тег dhi.io/static
+        default: latest
+      dhi_node:
+        description: Тег dhi.io/node
+        default: "24"
+      dhi_nginx:
+        description: Тег dhi.io/nginx
+        default: "1.28"
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Trivy
+        env:
+          TRIVY_VERSION: "0.77.0"
+          TRIVY_SHA256: "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+        run: |
+          set -eu
+          curl -sSfL -o /tmp/trivy.tgz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  /tmp/trivy.tgz" | sha256sum -c -
+          mkdir -p /tmp/trivy-dist && tar -xzf /tmp/trivy.tgz -C /tmp/trivy-dist
+          sudo install /tmp/trivy-dist/trivy /usr/local/bin/trivy
+          trivy --version
+
+      - name: Login to dhi.io
+        env:
+          DHI_USER: ${{ secrets.DHI_USER }}
+          DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
+        run: |
+          set -eu
+          test -n "$DHI_USER" && test -n "$DHI_TOKEN" || { echo "нужны секреты DHI_USER и DHI_TOKEN"; exit 1; }
+          printf '%s' "$DHI_TOKEN" | docker login dhi.io -u "$DHI_USER" --password-stdin
+
+      - name: Pull and compare
+        env:
+          NS: ghcr.io/302-digital/secured-runtime
+          DHI_STATIC: ${{ inputs.dhi_static }}
+          DHI_NODE: ${{ inputs.dhi_node }}
+          DHI_NGINX: ${{ inputs.dhi_nginx }}
+        run: |
+          set -eu
+          refs="$NS/static:3.23 dhi.io/static:$DHI_STATIC $NS/node:24 dhi.io/node:$DHI_NODE $NS/nginx-hardened:3.23 dhi.io/nginx:$DHI_NGINX"
+          for r in $refs; do docker pull -q "$r" >/dev/null; done
+          {
+            echo "## secured-runtime против DHI ($(date -u +%F))"
+            echo
+            python3 scripts/compare-images.py \
+              "наш static=$NS/static:3.23" "DHI static=dhi.io/static:$DHI_STATIC" \
+              "наш node=$NS/node:24" "DHI node=dhi.io/node:$DHI_NODE" \
+              "наш nginx=$NS/nginx-hardened:3.23" "DHI nginx=dhi.io/nginx:$DHI_NGINX"
+            echo
+            echo "Один сканер (Trivy $(trivy --version | head -1 | awk '{print $2}')) и одна база на все образы. Версии пакетов у образов разные, сравнивать надо с оглядкой."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
