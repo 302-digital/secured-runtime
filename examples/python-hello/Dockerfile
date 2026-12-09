@@ -7,10 +7,10 @@ ARG BUILDER=ghcr.io/302-digital/secured-runtime/root-build:3.23
 
 FROM ${BUILDER} AS build
 USER 0:0
-RUN apk add --no-cache python3 py3-pip
-RUN python3 -m venv --without-pip /venv
+RUN apk add --no-cache python3 py3-pip && python3 -m venv --without-pip /venv
 # для приложения с зависимостями: COPY requirements.txt . && RUN pip --python /venv/bin/python install --no-cache-dir -r requirements.txt
 COPY app.py /app/app.py
+USER 10001:10001
 
 FROM ${BASE}
 COPY --from=build /venv /venv
