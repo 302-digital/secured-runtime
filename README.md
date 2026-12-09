@@ -63,6 +63,27 @@ securityContext:
 3. Make `/usr/local/sbin/sr-harden` the last `RUN`, then set `USER 10001:10001`.
 4. Add the image to the `ci` and `publish` workflows.
 
+## Comparison with Docker Hardened Images
+
+A snapshot from 2026-12-09, Alpine 3.23 variants of both sides, one scanner (Trivy 0.77.0) and one
+vulnerability database for every image. Both sides report zero HIGH/CRITICAL findings on current builds, so the
+differences are elsewhere:
+
+| | secured-runtime | DHI (`dhi.io`) |
+|---|---|---|
+| static | 0.7 MB, no shell, user 10001 | 0.7 MB, no shell, user 65532 |
+| node 24 | 76 MB, no shell, user 10001 | 118 MB, no shell, user 1000 |
+| nginx | 9.5 MB, no shell, user 10001 | 18 MB (`1-alpine3.23`), shell present, user 65532 |
+
+Notes:
+- Compare current tags only. An old DHI tag (`nginx:1.28-alpine3.23`, built in March) shows dozens of findings,
+  which says something about the age of that tag, not about the project.
+- Package versions differ between the images, so counts are only comparable at a given point in time.
+- DHI is a vendor product with its own support terms and a larger catalog; this project is a small set of images
+  for our own workloads, published for anyone who finds them useful.
+- Reproduce it: the manual `compare-dhi` workflow (needs a Docker Hub token to log in to `dhi.io`) writes the full
+  table, including build dates and the OS Trivy detected, to the run summary.
+
 ## Layout
 
 ```
