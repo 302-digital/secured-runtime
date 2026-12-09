@@ -281,3 +281,53 @@ jobs:
           echo "node: $out"
           echo "$out" | grep -Eq '^v24\.[0-9]+\.[0-9]+ 10001$'
           if docker run --rm --entrypoint /bin/sh "$img" -c true >/dev/null 2>&1; then echo "shell runs"; exit 1; fi
+
+      - name: Build sr-nginx-config package (melange)
+        run: |
+          set -eu
+          melange build hardened/packages/sr-nginx-config.yaml \
+            --arch x86_64 --signing-key melange.rsa --out-dir packages --runner docker
+          find packages -type f
+
+      - name: Build nginx (amd64)
+        run: apko build hardened/nginx/apko.yaml sr/nginx:ci /tmp/nginx.tar --arch x86_64
+
+      - name: Trivy nginx
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: /tmp/nginx.tar
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Check and run nginx image
+        run: |
+          set -eu
+          img="$(docker load -i /tmp/nginx.tar | sed -n 's/^Loaded image: //p' | head -1)"
+          test -n "$img"
+          test "$(docker inspect --format '{{.Config.User}}' "$img")" = 10001
+          layer="$(tar -xOf /tmp/nginx.tar manifest.json | python3 -c 'import sys,json; print(json.load(sys.stdin)[0]["Layers"][0])')"
+          tar -xOf /tmp/nginx.tar "$layer" | tar -tzvf - > /tmp/nginx-layer.txt
+          if grep -Eq ' (\./)?(bin/(sh|ash|busybox)|usr/bin/busybox|sbin/apk)( |$)' /tmp/nginx-layer.txt; then
+            echo "shell or package manager found:"; grep -E ' (\./)?(bin/|sbin/apk)' /tmp/nginx-layer.txt | head; exit 1
+          fi
+          tar -xOf /tmp/nginx.tar "$layer" | tar -xzOf - --wildcards '*lib/apk/db/installed' > /tmp/nginx-db.txt
+          if grep -q '^P:busybox' /tmp/nginx-db.txt; then echo 'busybox in package db'; exit 1; fi
+          grep -q '^P:sr-no-shell$' /tmp/nginx-db.txt
+          grep -q '^P:sr-nginx-config$' /tmp/nginx-db.txt
+          grep -q '^P:nginx$' /tmp/nginx-db.txt
+          grep -Eq ' (\./)?etc/alpine-release$' /tmp/nginx-layer.txt
+          # без setuid/setgid
+          bad="$(awk '$1 ~ /^-/ && $1 ~ /[sS]/' /tmp/nginx-layer.txt || true)"
+          test -z "$bad" || { echo "setuid files:"; echo "$bad"; exit 1; }
+          # запуск с ограниченным профилем: только /tmp на запись
+          docker run -d --name sr-hnginx --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges -p 8083:8080 "$img"
+          for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8083/healthz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8083/ | grep -F '<p>ok</p>'
+          curl -fsSI http://127.0.0.1:8083/ | grep -i '^x-content-type-options: nosniff'
+          if curl -fsSI http://127.0.0.1:8083/ | grep -i '^server: nginx/'; then echo "version leaked"; exit 1; fi
+          docker exec sr-hnginx /usr/sbin/nginx -V >/dev/null 2>&1 || true
+          if docker exec sr-hnginx /bin/sh -c true >/dev/null 2>&1; then echo "shell runs"; exit 1; fi
+          docker logs sr-hnginx 2>&1 | tail -5
+          docker rm -f sr-hnginx

@@ -1,0 +1,57 @@
+# secured-runtime/nginx: nginx из Alpine без шелла и пакетного менеджера, порт 8080, от не-root.
+# Зависимость от /bin/sh закрывает заглушка sr-no-shell, конфиг приезжает пакетом sr-nginx-config
+# (оба собирает melange в CI в ./packages). Свой сайт: смонтируйте/скопируйте в /usr/share/sr/html
+# или подставьте свой конфиг командой -c.
+# HEALTHCHECK в образе нет (нет ни шелла, ни wget): используйте пробы Kubernetes на /healthz.
+contents:
+  repositories:
+    - ./packages
+    - https://dl-cdn.alpinelinux.org/alpine/v3.23/main
+    - https://dl-cdn.alpinelinux.org/alpine/v3.23/community
+  keyring:
+    - ./melange.rsa.pub
+    - https://alpinelinux.org/keys/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub
+  packages:
+    - sr-no-shell
+    - sr-nginx-config
+    - alpine-baselayout-data
+    - alpine-release
+    - ca-certificates-bundle
+    - tzdata
+    - nginx
+
+accounts:
+  groups:
+    - groupname: app
+      gid: 10001
+  users:
+    - username: app
+      uid: 10001
+      gid: 10001
+      shell: /sbin/nologin
+      homedir: /home/app
+  run-as: 10001
+
+entrypoint:
+  # -e /dev/stderr: встроенный error_log открывается до чтения конфига, без флага от не-root падает
+  command: /usr/sbin/nginx -e /dev/stderr -c /etc/nginx/sr/nginx.conf
+
+paths:
+  - path: /home/app
+    type: directory
+    uid: 10001
+    gid: 10001
+    permissions: 0o750
+  - path: /tmp
+    type: directory
+    permissions: 0o1777
+
+annotations:
+  org.opencontainers.image.source: https://github.com/302-digital/secured-runtime
+  org.opencontainers.image.title: secured-runtime nginx (hardened)
+  org.opencontainers.image.description: Shell-less non-root nginx on port 8080
+  org.opencontainers.image.licenses: Apache-2.0
+
+archs:
+  - x86_64
+  - aarch64

@@ -1,0 +1,80 @@
+# Конфигурация nginx для образа hardened/nginx: apko не копирует файлы, поэтому конфиг
+# и страница по умолчанию едут отдельным пакетом. Пути свои, чтобы не конфликтовать с пакетом nginx.
+package:
+  name: sr-nginx-config
+  version: 1.0.0
+  epoch: 0
+  description: secured-runtime nginx configuration (port 8080, writes only to /tmp)
+  copyright:
+    - license: Apache-2.0
+
+environment:
+  contents:
+    repositories:
+      - https://dl-cdn.alpinelinux.org/alpine/v3.23/main
+    keyring:
+      - https://alpinelinux.org/keys/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub
+    packages:
+      - busybox
+
+pipeline:
+  - runs: |
+      d="${{targets.destdir}}"
+      mkdir -p "$d/etc/nginx/sr" "$d/usr/share/sr/html"
+      cat > "$d/etc/nginx/sr/nginx.conf" <<'CONF'
+      # secured-runtime/nginx: работает от не-root, пишет только в /tmp.
+      # При readOnlyRootFilesystem смонтируйте emptyDir на /tmp.
+      daemon off;
+      worker_processes auto;
+      pid /tmp/nginx.pid;
+      error_log /dev/stderr warn;
+
+      events {
+          worker_connections 1024;
+      }
+
+      http {
+          include /etc/nginx/mime.types;
+          default_type application/octet-stream;
+
+          access_log /dev/stdout;
+          server_tokens off;
+          sendfile on;
+          tcp_nopush on;
+          keepalive_timeout 65;
+
+          client_body_temp_path /tmp/client_temp;
+          proxy_temp_path       /tmp/proxy_temp;
+          fastcgi_temp_path     /tmp/fastcgi_temp;
+          uwsgi_temp_path       /tmp/uwsgi_temp;
+          scgi_temp_path        /tmp/scgi_temp;
+
+          gzip on;
+          gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+
+          add_header X-Content-Type-Options "nosniff" always;
+          add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+          add_header X-Frame-Options "SAMEORIGIN" always;
+
+          server {
+              listen 8080 default_server;
+              listen [::]:8080 default_server;
+              server_name _;
+
+              root /usr/share/sr/html;
+              index index.html;
+
+              location = /healthz {
+                  access_log off;
+                  default_type text/plain;
+                  return 200 "ok\n";
+              }
+
+              location / {
+                  try_files $uri $uri/ =404;
+              }
+          }
+      }
+      CONF
+      printf '%s\n' '<!doctype html>' '<meta charset="utf-8">' '<title>secured-runtime nginx</title>' '<p>ok</p>' \
+        > "$d/usr/share/sr/html/index.html"
