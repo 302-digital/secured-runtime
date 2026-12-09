@@ -7,7 +7,7 @@
 #   root  - корень без apk, без setuid, от пользователя app (10001). Для прямого использования.
 #
 # Базовый образ закреплён по digest (обновляет Dependabot).
-FROM alpine:3.23.8@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2 AS build
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS build
 
 LABEL org.opencontainers.image.source="https://github.com/302-digital/secured-runtime" \
       org.opencontainers.image.title="secured-runtime root" \
