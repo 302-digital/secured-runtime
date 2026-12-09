@@ -8,13 +8,13 @@ on:
     inputs:
       dhi_static:
         description: Тег dhi.io/static
-        default: latest
+        default: 20261020-alpine3.23
       dhi_node:
         description: Тег dhi.io/node
-        default: "24"
+        default: 24-alpine3.23
       dhi_nginx:
         description: Тег dhi.io/nginx
-        default: "1.28"
+        default: 1.28-alpine3.23
 
 permissions:
   contents: read
@@ -71,7 +71,9 @@ jobs:
             for img in static node nginx; do
               tok="$(curl -s -u "$DHI_USER:$DHI_TOKEN" "https://dhi.io/token?service=registry.docker.io&scope=repository:$img:pull" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("token",""))')"
               echo "== теги dhi.io/$img:"
-              curl -s -H "Authorization: Bearer $tok" "https://dhi.io/v2/$img/tags/list" | head -c 1500; echo
+              curl -s -H "Authorization: Bearer $tok" "https://dhi.io/v2/$img/tags/list" \
+                | python3 -c 'import sys,json;print(" ".join(t for t in json.load(sys.stdin)["tags"] if "alpine3.23" in t and not any(x in t for x in ("dev","fips","sfw"))))'
+              echo
             done
             exit 1
           fi
