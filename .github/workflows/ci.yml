@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dir: [images/root, images/nginx-static, examples/go-hello]
+        dir: [images/root, images/nginx-static, examples/go-hello, examples/rust-hello]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -155,6 +155,7 @@ jobs:
         run: |
           set -eu
           img="$(docker load -i /tmp/static.tar | sed -n 's/^Loaded image: //p' | head -1)"
+          echo "BASE_IMG=$img" >> "$GITHUB_ENV"
           docker build --build-arg BASE="$img" -t sr/go-hello:ci examples/go-hello
 
       - name: Trivy Go example
@@ -179,6 +180,33 @@ jobs:
           size="$(docker image inspect --format '{{.Size}}' sr/go-hello:ci)"
           test "$size" -lt 15000000
           docker rm -f sr-go
+
+      - name: Build Rust example on static
+        run: |
+          set -eu
+          docker build --build-arg BASE="$BASE_IMG" -t sr/rust-hello:ci examples/rust-hello
+
+      - name: Trivy Rust example
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: sr/rust-hello:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Run Rust example with a restricted profile
+        run: |
+          set -eu
+          docker run -d --name sr-rust --read-only --cap-drop ALL \
+            --security-opt no-new-privileges -p 8082:8080 sr/rust-hello:ci
+          for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8082/healthz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8082/ | grep -F 'uid=10001'
+          docker exec sr-rust /app -healthcheck
+          if docker exec sr-rust sh -c true >/dev/null 2>&1; then echo "shell found in image"; exit 1; fi
+          size="$(docker image inspect --format '{{.Size}}' sr/rust-hello:ci)"
+          echo "image size: $size bytes"
+          test "$size" -lt 15000000
+          docker rm -f sr-rust
 
   hardened-node:
     runs-on: ubuntu-24.04
