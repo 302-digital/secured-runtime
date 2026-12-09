@@ -60,7 +60,7 @@ jobs:
         run: |
           set -eu
           # CONTROL: заведомо старый образ с известными CVE, проверяет, что сканер вообще что-то находит
-          CONTROL=alpine:3.18
+          CONTROL=alpine:3.18.0
           refs="$NS/static:3.23 dhi.io/static:$DHI_STATIC $NS/node:24 dhi.io/node:$DHI_NODE $NS/nginx-hardened:3.23 dhi.io/nginx:$DHI_NGINX dhi.io/nginx:1-alpine3.23 $CONTROL"
           bad=""
           for r in $refs; do
