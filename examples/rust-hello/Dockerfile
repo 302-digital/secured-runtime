@@ -3,7 +3,7 @@
 # Пример: Rust-сервис на secured-runtime/static (без шелла, пользователь app 10001).
 ARG BASE=ghcr.io/302-digital/secured-runtime/static:3.23
 
-FROM rust:1-alpine3.23@sha256:b9b9d6f45c5f82e9e4fa064028381e9fda9092f38dd880f90d5471355b4711ee AS build
+FROM rust:1-alpine3.23@sha256:3157e5819a3f58357087727fe303b55d8a135258d965fc99ad6060f33dd870c3 AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
